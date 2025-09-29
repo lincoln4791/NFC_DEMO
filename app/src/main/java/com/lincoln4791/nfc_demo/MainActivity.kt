@@ -5,6 +5,10 @@ import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.nfc.tech.Ndef
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -43,7 +47,9 @@ class MainActivity : ComponentActivity() {
         // Enable reader mode to detect NFC tags or devices
         nfcAdapter?.enableReaderMode(
             this,
-            { tag -> onTagDiscovered(tag) },
+            {
+                tag -> onTagDiscovered(tag)
+            },
             NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK,
             null
         )
@@ -55,15 +61,25 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onTagDiscovered(tag: Tag) {
-        val ndef = Ndef.get(tag)
+     /*   val ndef = Ndef.get(tag)
         ndef?.connect()
         val message: NdefMessage? = ndef?.ndefMessage
-        message?.records?.firstOrNull()?.payload?.let { payload ->
+        message?.records?.firstOrNull()?.payload?.let {
+            payload ->
             // Skip language code byte
             val text = String(payload, 3, payload.size - 3)
             _receivedText.value = text
         }
-        ndef?.close()
+        ndef?.close()*/
+
+        val tagId = tag.id.joinToString(":") { b -> "%02X".format(b) }
+        Log.d("NFC", "Tag detected: $tagId")
+
+        // Run Toast on UI thread
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(this, "Card Detected! ID: $tagId", Toast.LENGTH_SHORT).show()
+        }
+
     }
 }
 
