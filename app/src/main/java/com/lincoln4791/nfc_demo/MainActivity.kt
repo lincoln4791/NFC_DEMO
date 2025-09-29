@@ -1,6 +1,8 @@
 package com.lincoln4791.nfc_demo
 
+import android.content.Context
 import android.nfc.NdefMessage
+import android.nfc.NdefRecord
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.nfc.tech.Ndef
@@ -8,6 +10,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.widget.Button
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,6 +21,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.findNavController
+import com.lincoln4791.nfc_demo.receive.screens.NFCReceiveScreen
+import com.lincoln4791.nfc_demo.send.CardEmulatorService
+import com.lincoln4791.nfc_demo.send.screens.NFCSendScreen
 
 class MainActivity : ComponentActivity() {
 
@@ -28,31 +39,45 @@ class MainActivity : ComponentActivity() {
 
     // Temporary storage for the message user wants to send
     private var messageToSend: String = "Hello Compose NFC!"
+    var currentScreen by mutableStateOf("send")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
 
         setContent {
-            NFCComposeUI(
-                messageToSend = messageToSend,
-                onMessageChange = { messageToSend = it },
-                receivedText = receivedText.value
-            )
+            val navController = rememberNavController()
+            NavHost(navController = navController, startDestination = "send") {
+                composable("send") {
+                    NFCSendScreen(
+                        messageToSend = messageToSend,
+                        onMessageChange = { messageToSend = it },
+                        onNavigateToReceive = { navController.navigate("receive") },
+                        onSend = {
+                            currentScreen = "receive"
+                            sendNfcMessage(this@MainActivity)
+                        }
+                    )
+                }
+                composable("receive") {
+                    NFCReceiveScreen(
+                        receivedText = receivedText.value,
+                        onNavigateBack = {
+                            currentScreen = "sent"
+                            navController.popBackStack()
+                        },
+                        nfcAdapter = nfcAdapter
+                    )
+                }
+            }
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        // Enable reader mode to detect NFC tags or devices
-        nfcAdapter?.enableReaderMode(
-            this,
-            {
-                tag -> onTagDiscovered(tag)
-            },
-            NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK,
-            null
-        )
+    // Send
+    private fun sendNfcMessage(context: Context) {
+        //val context = LocalContext.current
+        val cardService = context.getSystemService(CardEmulatorService::class.java)
+        cardService?.messageToSend = "Hello Receiver!"
     }
 
     override fun onPause() {
@@ -61,12 +86,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onTagDiscovered(tag: Tag) {
-     /*   val ndef = Ndef.get(tag)
+/*        val ndef = Ndef.get(tag)
         ndef?.connect()
         val message: NdefMessage? = ndef?.ndefMessage
         message?.records?.firstOrNull()?.payload?.let {
             payload ->
-            // Skip language code byte
+            // Skip language code bytepc power
             val text = String(payload, 3, payload.size - 3)
             _receivedText.value = text
         }
@@ -80,32 +105,5 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "Card Detected! ID: $tagId", Toast.LENGTH_SHORT).show()
         }
 
-    }
-}
-
-@Composable
-fun NFCComposeUI(
-    messageToSend: String,
-    onMessageChange: (String) -> Unit,
-    receivedText: String
-) {
-    val context = LocalContext.current
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(text = "NFC Sender")
-        BasicTextField(
-            value = messageToSend,
-            onValueChange = onMessageChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp)
-        )
-        Text(text = "NFC Receiver")
-        Text(text = receivedText)
     }
 }
